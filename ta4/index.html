@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Clustering Siswa (DBSCAN)</title>
+    <style>
+        /* --- GAYA TAMPILAN (Sama seperti sebelumnya) --- */
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap');
+
+        :root {
+           --primary: #2c3e50; 
+           --secondary: #34495e;
+           --accent1: #3498db;
+           --accent2: #ecf0f1;
+           --white: #FFFFFF;
+           --black: #000000;
+           --light-gray: #f4f6f7;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+           font-family: 'Poppins', sans-serif;
+           background-color: var(--light-gray);
+           color: var(--black);
+           display: flex;
+           flex-direction: column;
+           min-height: 100vh;
+        }
+
+        /* Header */
+        header {
+           background-color: var(--primary);
+           color: var(--white);
+           padding: 15px 20px;
+           display: flex;
+           align-items: center;
+           justify-content: space-between;
+           width: 100%;
+           position: fixed;
+           top: 0;
+           left: 0;
+           z-index: 1000;
+           box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+        }
+
+        .header-content { display: flex; align-items: center; width: 100%; }
+        
+        header h1 { font-size: 1.1em; margin: 0; font-weight: 600; }
+        #progressInfo { font-size: 0.8em; color: var(--accent1); margin-left: 10px;}
+
+        /* Main Content */
+        main {
+           flex: 1;
+           padding: 100px 15px 80px 15px;
+           display: flex;
+           justify-content: center;
+           align-items: flex-start;
+        }
+
+        .card {
+           background-color: var(--white);
+           border-radius: 12px;
+           box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+           padding: 25px;
+           width: 100%;
+           max-width: 600px;
+           text-align: center;
+        }
+
+        .card h2 { color: var(--primary); margin-bottom: 20px; }
+
+        /* Form Styling */
+        .input-group { margin-bottom: 15px; text-align: left; }
+        .input-group label { display: block; margin-bottom: 8px; font-weight: 600; color: var(--secondary); }
+        
+        .input-group input, 
+        .input-group select {
+           width: 100%;
+           padding: 12px;
+           border: 1px solid #ccc;
+           border-radius: 8px;
+           font-size: 1em;
+           font-family: 'Poppins', sans-serif;
+           background-color: #fafafa;
+        }
+
+        .btn {
+           background-color: var(--accent1);
+           color: var(--white);
+           border: none;
+           padding: 12px 25px;
+           border-radius: 8px;
+           font-size: 1em;
+           font-weight: 600;
+           cursor: pointer;
+           transition: background-color 0.2s ease;
+           width: 100%;
+           margin-top: 10px;
+        }
+        .btn:hover { background-color: #2980b9; }
+
+        /* Result Section */
+        #result-container {
+            margin-top: 20px;
+            padding: 20px;
+            border-radius: 8px;
+            background-color: var(--accent2);
+            border: 1px solid #bdc3c7;
+            display: none; /* Hidden by default */
+        }
+
+        #cluster-name {
+            font-size: 1.8em;
+            font-weight: 700;
+            color: var(--primary);
+            margin: 10px 0;
+        }
+
+        #cluster-desc {
+            font-size: 0.95em;
+            color: var(--secondary);
+            line-height: 1.5;
+            margin-bottom: 20px;
+        }
+
+        /* Styling Gambar Plot */
+        #plot-image {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            border: 2px solid #fff;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-top: 10px;
+        }
+
+        footer {
+           background-color: var(--primary);
+           color: var(--white);
+           text-align: center;
+           padding: 15px;
+           width: 100%;
+           position: fixed;
+           bottom: 0;
+           left: 0;
+           font-size: 0.8em;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-content">
+            <div class="header-text">
+                <h1>AI Student Profiling</h1>
+                <span id="progressInfo">Powered by DBSCAN Clustering</span>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div class="card">
+            <h2>Analisis Profil Siswa</h2>
+            <p style="font-size: 0.9em; color: #666; margin-bottom: 20px;">
+                Masukkan data siswa untuk melihat posisi kelompok (Cluster) dan peta persebarannya.
+            </p>
+            
+            <form id="clusteringForm">
+                <div class="input-group">
+                    <label>Nilai Akademik (0-100)</label>
+                    <input type="number" id="academicScore" min="0" max="100" placeholder="85" required>
+                </div>
+
+                <div class="input-group">
+                    <label>Tingkat Kehadiran (0.0 - 1.0)</label>
+                    <input type="number" id="attendanceRate" step="0.01" min="0" max="1" placeholder="0.95" required>
+                </div>
+
+                <div class="input-group">
+                    <label>Aktivitas Fisik (Menit/Minggu)</label>
+                    <input type="number" id="physicalActivity" placeholder="120" required>
+                </div>
+
+                <button type="submit" class="btn">Cek Kelompok & Lihat Peta</button>
+            </form>
+
+            <div id="result-container">
+                <h3>Hasil Analisis:</h3>
+                
+                <div id="cluster-name">...</div>
+                <p id="cluster-desc">...</p>
+                
+                <div style="border-top: 1px solid #bdc3c7; padding-top: 15px;">
+                    <p style="font-weight: 600; color: var(--primary);">Visualisasi Posisi Anda:</p>
+                    
+                    <img id="plot-image" src="output/posisi_kamu.png" alt="Grafik DBSCAN belum dibuat" onerror="this.style.display='none'">
+                    
+                    <p style="font-size: 0.7em; color: #7f8c8d; margin-top: 8px;">
+                        *Gambar di atas dihasilkan dari script 'cek_posisi_siswa.py'. <br>
+                        (Jika gambar tidak muncul, pastikan Anda sudah menjalankan script Python-nya).
+                    </p>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        &copy; 2024 AI Education System (Unsupervised Learning)
+    </footer>
+
+    <script>
+        document.getElementById('clusteringForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            // Ambil data (untuk simulasi tampilan)
+            const score = parseFloat(document.getElementById('academicScore').value);
+            const attendance = parseFloat(document.getElementById('attendanceRate').value);
+
+            // --- SIMULASI LOGIKA HASIL ---
+            let clusterName = "";
+            let clusterDesc = "";
+            let color = "";
+
+            if (score > 80 && attendance > 0.8) {
+                clusterName = "Cluster 0 (High Achievers)";
+                clusterDesc = "Siswa ini masuk kelompok berprestasi tinggi. Ciri-cirinya mirip dengan titik Hijau/Ungu di peta.";
+                color = "#27ae60"; 
+            } else if (score < 50) {
+                clusterName = "Cluster 2 (Perlu Bimbingan)";
+                clusterDesc = "Siswa ini masuk kelompok yang butuh perhatian lebih. Ciri-cirinya mirip dengan titik Kuning di peta.";
+                color = "#c0392b"; 
+            } else {
+                clusterName = "Cluster 1 (Rata-rata / Aktif)";
+                clusterDesc = "Siswa dengan keseimbangan akademik dan aktivitas. Ciri-cirinya ada di tengah kerumunan data.";
+                color = "#e67e22"; 
+            }
+
+            // Tampilkan Elemen
+            const resContainer = document.getElementById('result-container');
+            const resName = document.getElementById('cluster-name');
+            const resDesc = document.getElementById('cluster-desc');
+            const resImg = document.getElementById('plot-image');
+
+            resContainer.style.display = 'block';
+            resName.textContent = clusterName;
+            resName.style.color = color;
+            resDesc.textContent = clusterDesc;
+
+            // Trik agar gambar merefresh (jika baru saja digenerate ulang oleh Python)
+            const timestamp = new Date().getTime();
+            resImg.src = "output/posisi_kamu.png?t=" + timestamp;
+            resImg.style.display = 'inline-block';
+
+            resContainer.scrollIntoView({ behavior: 'smooth' });
+        });
+    </script>
+</body>
+</html>
